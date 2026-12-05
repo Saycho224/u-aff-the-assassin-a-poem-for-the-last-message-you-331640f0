@@ -25,6 +25,26 @@ const targetPath = join(outDir, "entry.txt");
 
 const poem = readFileSync(sourcePath);
 
+// Gate validation: the competition requires a poem of 1-1000 characters.
+// Verify entry.txt is non-empty valid UTF-8 text inside the gate before
+// copying anything, so a bad source fails loudly instead of producing
+// an output that cannot score.
+const poemText = poem.toString("utf8");
+if (poem.length === 0) {
+  console.error("GATE: entry.txt is empty — poem must be 1-1000 characters");
+  process.exit(1);
+}
+if (!Buffer.from(poemText, "utf8").equals(poem)) {
+  console.error("GATE: entry.txt is not valid UTF-8 text");
+  process.exit(1);
+}
+if (poemText.length < 1 || poemText.length > 1000) {
+  console.error(
+    `GATE: poem is ${poemText.length} characters — must be 1-1000 characters`,
+  );
+  process.exit(1);
+}
+
 mkdirSync(outDir, { recursive: true });
 writeFileSync(targetPath, poem);
 
@@ -33,9 +53,13 @@ const sourceHash = sha256(poem);
 const writtenHash = sha256(written);
 
 if (sourceHash !== writtenHash) {
-  console.error(`MISMATCH: ${targetPath} differs from ${sourcePath}`);
-  console.error(`  source sha256: ${sourceHash}`);
-  console.error(`  written sha256: ${writtenHash}`);
+  console.error(`SHA MISMATCH: output ${targetPath} differs from ${sourcePath}`);
+  console.error(`  expected sha256: ${sourceHash}`);
+  console.error(`  actual   sha256: ${writtenHash}`);
+  console.error(
+    `  bytes: source ${poem.length}, written ${written.length} — ` +
+      `re-run with the same MAKEFUN_OUTPUT_DIR to reproduce`,
+  );
   process.exit(1);
 }
 
